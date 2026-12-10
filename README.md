@@ -1,8 +1,8 @@
 # Quick Links Plus for Joplin
 
-A reworked take on the *Quick Links* idea: link to notes, headings and anchors
-straight from the Markdown editor, generate stable anchor ids, and copy a link to
-any heading or anchor directly from the rendered note.
+A reworked take on the *Quick Links* idea: link to notes, headings, anchors, and
+existing attachments straight from the Markdown editor, generate stable anchor
+ids, and copy a link to any heading or anchor directly from the rendered note.
 
 > **About this plugin.** Quick Links Plus was developed end-to-end with
 > Anthropic's Claude Opus 4.8. There is no active human maintainer behind it — it
@@ -21,9 +21,10 @@ any heading or anchor directly from the rendered note.
 | --- | --- | --- |
 | `@@<text>` | Find a **note by title**, ranked by title relevance (exact, prefix, contains) and then recency. | `[Title](:/<noteId>)` |
 | `@@#<text>` | Find a **heading or inline anchor** across all notes. For anchors the query is matched against the text before the anchor up to the preceding line break, so any part of it finds the anchor. Each row shows an excerpt around your match. Results are grouped by note (*Note › Notebook*), anchors are prefixed with `#`. | `[Text](:/<noteId>#<anchor>)` |
+| `@@!<text>` | Find an existing **attachment (resource)** by title, ranked by title relevance and recency. Each row shows the file type and size. Inserts an image embed for supported image types or a link for other files. | `![Title](:/<resourceId>)` or `[Title](:/<resourceId>)` |
 | `@@id` | Insert a fresh, note-unique anchor. The popup previews the exact element to be inserted. | `<a id="ab12cd"></a>` |
 
-Both searches order their results by **notebook context** first — notes in or near
+Note and heading searches (`@@` and `@@#`) order their results by **notebook context** first — notes in or near
 the current note's notebook rank higher — before applying the ranking above.
 
 A **trailing slash** lists what sits inside what you named: `@@<note title>/`
@@ -67,6 +68,7 @@ Found under *Options -> Quick Links Plus*:
 - **Show notebook name** - shows the notebook next to note results (`@@`) and in the section header of heading/anchor results (`@@#`). On by default.
 - **Recently edited notes at the top of `@@`** - number of most recently edited notes shown above the divider when `@@` is typed without a search term (default 1). `0` disables this and uses the notebook-based order only; the maximum value (`21`) sorts the entire list by last edit.
 - **Enable heading / anchor search (`@@#`)**.
+- **Enable attachment / resource search (`@@!`)**.
 - **Enable anchor id generator (`@@id`)**.
 - **Show copy marks (link icon) in the viewer**.
 
