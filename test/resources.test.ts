@@ -16,6 +16,7 @@ import {
 
 test('isSupportedImageMimeType matches Joplin image MIME types case-insensitively', () => {
 	assert.equal(isSupportedImageMimeType('image/png'), true);
+	assert.equal(isSupportedImageMimeType('  image/png  '), true);
 	assert.equal(isSupportedImageMimeType('IMAGE/JPEG'), true);
 	assert.equal(isSupportedImageMimeType('image/svg+xml'), true);
 	assert.equal(isSupportedImageMimeType('image/webp'), true);

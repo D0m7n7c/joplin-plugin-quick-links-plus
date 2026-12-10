@@ -48,7 +48,7 @@ const MIME_TYPE_LABELS: { [mime: string]: string } = {
 
 export function isSupportedImageMimeType(mime?: string): boolean {
 	if (!mime) return false;
-	return IMAGE_MIME_TYPES.has(mime.toLowerCase());
+	return IMAGE_MIME_TYPES.has(mime.trim().toLowerCase());
 }
 
 // Matches Joplin's markdownUtils.escapeTitleText so "[" and "]" in resource
