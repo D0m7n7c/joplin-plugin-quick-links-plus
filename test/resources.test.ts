@@ -187,7 +187,21 @@ test('resourceSearchPatterns covers prefix, ordered and any-order matches', () =
 	assert.deepEqual(resourceSearchPatterns('Logo'), ['Logo*', '*Logo*']);
 	assert.deepEqual(resourceSearchPatterns('unable mod'), ['unable*mod*', '*unable*mod*', '*unable*']);
 	assert.deepEqual(resourceSearchPatterns('mod unable'), ['mod*unable*', '*mod*unable*', '*unable*']);
-	assert.deepEqual(resourceSearchPatterns('a b a'), ['a*b*', '*a*b*', '*a*']);
+	assert.deepEqual(resourceSearchPatterns('ab cd'), ['ab*cd*', '*ab*cd*', '*ab*']);
+});
+
+test('resourceSearchPatterns skips broad "contains" patterns for one-character queries and words', () => {
+	// A single character only gets the prefix pattern.
+	assert.deepEqual(resourceSearchPatterns('a'), ['a*']);
+	assert.deepEqual(resourceSearchPatterns('Ü'), ['Ü*']);
+	// Two characters is enough for the contains pattern.
+	assert.deepEqual(resourceSearchPatterns('ab'), ['ab*', '*ab*']);
+	// The ordered pattern counts all words together, but no word is long enough
+	// for its own "*w*" scan.
+	assert.deepEqual(resourceSearchPatterns('a b'), ['a*b*', '*a*b*']);
+	assert.deepEqual(resourceSearchPatterns('a b a'), ['a*b*', '*a*b*']);
+	// A longer word still gets the any-order pattern.
+	assert.deepEqual(resourceSearchPatterns('a bc'), ['a*bc*', '*a*bc*', '*bc*']);
 });
 
 test('resourceSearchPatterns keeps the typed case so non-ASCII titles still match SQLite LIKE', () => {

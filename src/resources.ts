@@ -154,8 +154,15 @@ export function resourceSearchWords(clean: string): string[] {
 //   - "*long*"  : the longest word alone, so the words can come in any order;
 //                 the rest are checked locally by rankAndFormatResources.
 // For a single word the last two are the same pattern and are deduplicated.
+// Joplin's route loads every LIKE match into memory before applying the limit,
+// so a one-letter "contains" pattern loads nearly the whole resources table.
+// The "contains" patterns therefore need at least MIN_CONTAINS_LENGTH characters
+// (the ordered one counts all words together, the longest-word one counts that
+// word alone); shorter queries get prefix matches only.
 // The words keep the case they were typed in: SQLite's LIKE folds case for
 // ASCII only, so lowercasing "Über" to "über" would stop it matching "Über.png".
+const MIN_CONTAINS_LENGTH = 2;
+
 export function resourceSearchPatterns(clean: string): string[] {
 	const seen = new Set<string>();
 	const words = clean.split(' ').filter(word => {
@@ -166,11 +173,11 @@ export function resourceSearchPatterns(clean: string): string[] {
 	});
 	if (!words.length) return [];
 	const longest = words.reduce((a, b) => (b.length > a.length ? b : a));
-	return [...new Set([
-		`${words.join('*')}*`,
-		`*${words.join('*')}*`,
-		`*${longest}*`,
-	])];
+	const joined = words.join('*');
+	const patterns = [`${joined}*`];
+	if (words.join('').length >= MIN_CONTAINS_LENGTH) patterns.push(`*${joined}*`);
+	if (longest.length >= MIN_CONTAINS_LENGTH) patterns.push(`*${longest}*`);
+	return [...new Set(patterns)];
 }
 
 const NO_MATCH = 4;
