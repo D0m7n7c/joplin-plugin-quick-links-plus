@@ -18,7 +18,7 @@ import type { EditorView } from '@codemirror/view';
 import type { Extension } from '@codemirror/state';
 
 import { PluginContext } from './types';
-import { buildResourceLink, ResourceSuggestion } from '../resources';
+import { buildResourceLink, ResourceSuggestion, sanitizeResourceQuery } from '../resources';
 
 export default function codeMirror6Plugin(pluginContext: PluginContext, CodeMirror: any) {
 	const { autocompletion, insertCompletionText, acceptCompletion } =
@@ -194,7 +194,7 @@ export default function codeMirror6Plugin(pluginContext: PluginContext, CodeMirr
 					},
 				}));
 				if (options.length === 0) {
-					options.push(keepOpenHint(query
+					options.push(keepOpenHint(sanitizeResourceQuery(query)
 						? 'No matching attachments — delete the last character'
 						: 'No attachments found'));
 				}
