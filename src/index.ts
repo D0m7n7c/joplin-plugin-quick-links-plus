@@ -176,8 +176,10 @@ async function searchResourcesByTitle(rawQuery: string): Promise<ResourceRecord[
 		query,
 	})));
 	const byId = new Map<string, ResourceRecord>();
-	for (const item of results.flatMap(res => res.items || [])) {
-		if (!byId.has(item.id)) byId.set(item.id, item);
+	for (const res of results) {
+		for (const item of res.items || []) {
+			if (!byId.has(item.id)) byId.set(item.id, item);
+		}
 	}
 	return [...byId.values()];
 }
