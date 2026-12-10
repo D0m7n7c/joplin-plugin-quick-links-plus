@@ -8,7 +8,7 @@
 		"mobile"
 	],
 	"name": "Quick Links Plus",
-	"description": "Quickly link to notes (@@), headings & anchors across all notes (@@#) and insert unique anchor ids (@@id). Adds a clickable chain link icon next to headings and anchors in the viewer.",
+	"description": "Quickly link to notes (@@), headings & anchors across all notes (@@#), existing attachments (@@!), and insert unique anchor ids (@@id). Adds a clickable chain link icon next to headings and anchors in the viewer.",
 	"author": "D0m7n7c",
 	"homepage_url": "https://github.com/D0m7n7c/joplin-plugin-quick-links-plus",
 	"repository_url": "https://github.com/D0m7n7c/joplin-plugin-quick-links-plus",

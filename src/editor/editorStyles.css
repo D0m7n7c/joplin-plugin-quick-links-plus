@@ -20,7 +20,8 @@
 	border-top: none;
 }
 
-/* One consistent, quiet meaning for the detail column: position within the note.
+/* The detail column is secondary context: where an entry lives (its notebook or
+   parent headings), an attachment's type and size, or the action a row performs.
    Not italic, evenly muted, clearly separated from the target label. */
 .quick-links-plus-completions .cm-completionDetail {
 	font-style: normal;
@@ -72,6 +73,12 @@
 	content: '\21B0'; /* ↰ */
 	margin-right: 0.5em;
 	opacity: 0.6;
+}
+
+/* Resource rows show type and file size in the detail column, not a parent
+ * location, so omit the "↰" arrow used for notebooks and heading paths. */
+.quick-links-plus-completions li[role="option"] .cm-completionIcon-qlp-resource ~ .cm-completionDetail::before {
+	content: none;
 }
 
 /* Recently edited notes pinned at the top of "@@".

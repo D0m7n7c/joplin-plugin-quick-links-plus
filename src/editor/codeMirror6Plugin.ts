@@ -1,8 +1,9 @@
 // editor/codeMirror6Plugin.ts
 //
-// Provides the autocompletion source that powers the three triggers:
+// Provides the autocompletion source that powers the four triggers:
 //   @@<text>   link to a note            -> [Title](:/<noteId>)
 //   @@#<text>  link to a heading/anchor  -> [Text](:/<noteId>#<anchor>)
+//   @@!<text>  link/embed an attachment  -> ![Title](:/<resId>) or [Title](:/<resId>)
 //   @@id       insert a new anchor       -> <a id="<generated>"></a>
 //
 // The @codemirror packages are required dynamically (not imported) so the build
@@ -17,6 +18,7 @@ import type { EditorView } from '@codemirror/view';
 import type { Extension } from '@codemirror/state';
 
 import { PluginContext } from './types';
+import { buildResourceLink, ResourceSuggestion } from '../resources';
 
 export default function codeMirror6Plugin(pluginContext: PluginContext, CodeMirror: any) {
 	const { autocompletion, insertCompletionText, acceptCompletion } =
@@ -42,9 +44,10 @@ export default function codeMirror6Plugin(pluginContext: PluginContext, CodeMirr
 	});
 
 	// Select the "[link text]" portion right after inserting so it can be typed
-	// over immediately. `from` is the position of the leading "@@".
-	const selectLinkText = (view: EditorView, from: number, linkText: string) => {
-		const start = from + 1; // skip the "["
+	// over immediately. `from` is the position of the leading "@@", and
+	// `prefixLen` skips the opening "[" (1) or "![" (2).
+	const selectLinkText = (view: EditorView, from: number, linkText: string, prefixLen = 1) => {
+		const start = from + prefixLen;
 		const end = start + linkText.length;
 		view.dispatch({ selection: EditorSelection.range(start, end) });
 	};
@@ -161,6 +164,42 @@ export default function codeMirror6Plugin(pluginContext: PluginContext, CodeMirr
 					: 'No matches found — delete the last character'));
 			}
 			return { from: prefix.from, filter: false, options };
+		}
+
+		// ----- @@! : link to or embed an existing attachment (resource) --------
+		// Falls through to the note search when the feature is switched off, so
+		// "@@!foo" then finds notes titled "!foo" as it did before "@@!" existed.
+		if (rest.startsWith('!')) {
+			const query = rest.substring(1);
+			const response = await pluginContext.postMessage({
+				command: 'getResources',
+				query,
+			});
+			if (!response) return null;
+
+			if (!response.disabled) {
+				const resources: ResourceSuggestion[] = response.resources || [];
+				const options: Completion[] = resources.map((res: ResourceSuggestion) => ({
+					label: res.label,
+					// Marks the row so editorStyles.css omits the "↰" location arrow
+					// before the type/size detail.
+					type: 'qlp-resource',
+					detail: res.detail || undefined,
+					apply: (view: EditorView, _c: Completion, from: number, to: number) => {
+						const link = buildResourceLink(res);
+						insertText(view, link, from, to);
+						if (selectRequested) {
+							selectLinkText(view, from, res.linkText, res.isImage ? 2 : 1);
+						}
+					},
+				}));
+				if (options.length === 0) {
+					options.push(keepOpenHint(query
+						? 'No matching attachments — delete the last character'
+						: 'No attachments found'));
+				}
+				return { from: prefix.from, filter: false, options };
+			}
 		}
 
 		// ----- @@<note>/ : the headings and anchors inside a matching note -----

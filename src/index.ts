@@ -3,8 +3,8 @@
 // Quick Links Plus — main plugin process.
 //
 // Registers two content scripts:
-//   * an editor (CodeMirror 6) script that drives the "@@", "@@#" and "@@id"
-//     autocompletions, and
+//   * an editor (CodeMirror 6) script that drives the "@@", "@@#", "@@!" and
+//     "@@id" autocompletions, and
 //   * a viewer (Markdown-It) script that adds clickable "copy link" marks next
 //     to headings and inline anchors in the rendered note.
 //
@@ -17,6 +17,7 @@ import { parseOutline, matchWindow, OutlineEntry } from './noteParser';
 import { generateUniqueAnchorId, buildAnchorHtml } from './anchorId';
 import { ParentMap, contextRing } from './notebookTree';
 import { pinRecent } from './noteOrder';
+import { ResourceRecord, rankAndFormatResources, resourceSearchPatterns, sanitizeResourceQuery } from './resources';
 
 const SECTION = 'quickLinksPlus';
 const EDITOR_CONTENT_SCRIPT_ID = 'quickLinksPlusEditor';
@@ -25,12 +26,15 @@ const VIEWER_CONTENT_SCRIPT_ID = 'quickLinksPlusViewer';
 const S_ID_LENGTH = 'idLength';
 const S_SHOW_NOTEBOOK = 'showNotebook';
 const S_ENABLE_HEADINGS = 'enableHeadingSearch';
+const S_ENABLE_RESOURCES = 'enableResourceSearch';
 const S_ENABLE_ANCHOR_GEN = 'enableAnchorGenerator';
 const S_ENABLE_COPY_MARKS = 'enableCopyMarks';
 const S_COPIED_DURATION = 'copiedDurationMs';
 const S_RECENT_PINNED = 'recentPinnedCount';
 
 const NOTE_RESULT_LIMIT = 21;
+const RESOURCE_RESULT_LIMIT = 21;
+const RESOURCE_SEARCH_FETCH_LIMIT = 100;
 const OUTLINE_NOTE_LIMIT = 30;
 const OUTLINE_RESULT_LIMIT = 60;
 const OUTLINE_COLLECT_CAP = 600;
@@ -143,6 +147,39 @@ async function notesForOutline(query: string): Promise<any[]> {
 		query: clean,
 	});
 	return res.items;
+}
+
+async function searchResourcesByTitle(rawQuery: string): Promise<ResourceRecord[]> {
+	const fields = ['id', 'title', 'filename', 'mime', 'file_extension', 'size', 'updated_time', 'encryption_applied'];
+	const clean = sanitizeResourceQuery(rawQuery);
+	if (clean === '') {
+		const res = await joplin.data.get(['resources'], {
+			fields,
+			order_by: 'updated_time',
+			order_dir: 'DESC',
+			// More than RESOURCE_RESULT_LIMIT, so dropping encrypted rows in
+			// rankAndFormatResources still leaves a full list.
+			limit: RESOURCE_SEARCH_FETCH_LIMIT,
+		});
+		return res.items || [];
+	}
+	// Joplin's resource search runs "title LIKE", sorts in memory, and caps at
+	// 100 results. Run narrower and broader patterns in parallel (see
+	// resourceSearchPatterns) so newer loose matches don't crowd out older
+	// exact/prefix ones, then dedupe by id for rankAndFormatResources.
+	const results = await Promise.all(resourceSearchPatterns(clean).map(query => joplin.data.get(['search'], {
+		fields,
+		type: 'resource',
+		order_by: 'updated_time',
+		order_dir: 'DESC',
+		limit: RESOURCE_SEARCH_FETCH_LIMIT,
+		query,
+	})));
+	const byId = new Map<string, ResourceRecord>();
+	for (const item of results.flatMap(res => res.items || [])) {
+		if (!byId.has(item.id)) byId.set(item.id, item);
+	}
+	return [...byId.values()];
 }
 
 // --- "@@#" outline items ---------------------------------------------------
@@ -297,6 +334,15 @@ async function handleEditorMessage(message: any): Promise<any> {
 			return { items: buildOutlineItems(notes, message.query || '', curFolder, mode, message.innerQuery || ''), showNotebook };
 		}
 
+		if (message.command === 'getResources') {
+			if (!(await setting<boolean>(S_ENABLE_RESOURCES))) return { disabled: true };
+			const rawQuery = message.query || '';
+			const items = await searchResourcesByTitle(rawQuery);
+			return {
+				resources: rankAndFormatResources(items, rawQuery, RESOURCE_RESULT_LIMIT),
+			};
+		}
+
 		if (message.command === 'generateAnchor') {
 			if (!(await setting<boolean>(S_ENABLE_ANCHOR_GEN))) return { disabled: true };
 			const length = await setting<number>(S_ID_LENGTH);
@@ -312,6 +358,7 @@ async function handleEditorMessage(message: any): Promise<any> {
 		console.warn('Quick Links Plus: editor message failed', error);
 		// Return empty (but valid) results so the completion popup stays usable.
 		if (message && message.command === 'getHeadings') return { items: [] };
+		if (message && message.command === 'getResources') return { resources: [] };
 		if (message && message.command === 'getNotes') return { notes: [] };
 	}
 	return {};
@@ -406,6 +453,13 @@ async function registerSettings(): Promise<void> {
 			type: SettingItemType.Bool,
 			value: true,
 			label: 'Enable heading / anchor search ("@@#")',
+		},
+		[S_ENABLE_RESOURCES]: {
+			public: true,
+			section: SECTION,
+			type: SettingItemType.Bool,
+			value: true,
+			label: 'Enable attachment / resource search ("@@!")',
 		},
 		[S_ENABLE_ANCHOR_GEN]: {
 			public: true,
